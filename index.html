@@ -443,14 +443,20 @@ async function analyse(){
       else if(refMove.flags.includes('e')) refCap=['pawn',refMove.to];
     }
     const mate=post.isCheckmate();
+    const isTopMove = evals[i].best===(moves[i].from+moves[i].to+(moves[i].promotion||''));
     const row={white:mover==='w', san:moves[i].san, fen:fens[i+1],
       from:moves[i].from, to:moves[i].to,
-      bestCp, afterCp: mate?CAP:afterCp, loss: mate?0:Math.max(0,bestCp-afterCp),
-      gap: bestCp-evals[i].second, isTop: evals[i].best===(moves[i].from+moves[i].to+(moves[i].promotion||'')),
+      bestCp, afterCp: mate?CAP:afterCp,
+      // If the move played IS the engine's first choice there was nothing better to play,
+      // so the loss is zero by definition. Without this, search drift between the position
+      // before the move and the position after it (two separate searches, effectively one
+      // ply apart) can invent a loss of a few tenths and mis-grade the engine's own pick.
+      loss: (mate||isTopMove)?0:Math.max(0,bestCp-afterCp),
+      gap: bestCp-evals[i].second, isTop: isTopMove,
       ha, hb, capVal, freeGrab, rec, refSan, refCap, bf:rec.from, bt:rec.to};
     row.cls=classify(row);
     row.why = (row.cls>=5) ? explain(row) : '';
-    row.showRec = row.cls>=5;
+    row.showRec = row.cls>=5 && !row.isTop && row.rec.san!==row.san;
     rows.push(row);
   }
 
