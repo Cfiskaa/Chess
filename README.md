@@ -65,6 +65,21 @@ move, measured in pawns.
 These thresholds are a common convention, not an official standard, so a
 label here may differ from what another site shows for the same move.
 
+## Screen sizes
+
+The layout adapts at three breakpoints:
+
+| Width | Layout |
+| --- | --- |
+| Under 760px (phones) | Single column. Board fills the width, controls stacked. |
+| 760 to 1079px (tablets) | Single column, wider. Board capped at 560px and centred. |
+| 1080px and up (desktop) | Two columns: setup on the left, review on the right, with the board and the written analysis side by side. |
+| 1400px and up | Same, with more room given to both columns. |
+
+Nothing is hidden at any size - the smaller layouts stack the same content
+rather than dropping it. On desktop the move text stays pinned beside the
+board while you scroll, and the left and right arrow keys step through moves.
+
 ## Appearance
 
 Open the "Appearance" panel to change things:
