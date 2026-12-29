@@ -65,11 +65,54 @@ move, measured in pawns.
 These thresholds are a common convention, not an official standard, so a
 label here may differ from what another site shows for the same move.
 
+## Appearance
+
+Open the "Appearance" panel to change things:
+
+- **10 piece styles.** Two are real artwork sets (Cburnett and Staunty).
+  Solid, Serif, Outline, Flat and High contrast are different treatments of
+  the Unicode chess characters, so they share the same underlying shapes.
+  Letters, Minimal shapes and Blocks are drawn by the page itself.
+- **10 board themes:** Walnut, Forest, Ocean, Slate, Newsprint, Sand, Ice,
+  Orchid, Coral and Midnight.
+- **Your own colours.** Tick "Use my own colours" and set the light squares,
+  dark squares, page background, board border, and both piece colours.
+  Outlines flip automatically so pieces stay visible against whatever you pick.
+
+Choices are saved in your browser and restored next visit. "Reset appearance"
+puts everything back.
+
+Note: the two artwork sets have their colours baked into the drawings, so the
+piece-colour pickers do not affect them. Pick one of the other eight styles if
+you want custom piece colours.
+
+## Loading games from Chess.com
+
+Type a Chess.com username and press Load. The page reads that account's
+published games through Chess.com's public API, lists the 25 most recent, and
+analyzes whichever one you pick, with the board already turned to that
+player's side.
+
+This only works for games that are public on Chess.com. The requests go from
+your browser straight to Chess.com — nothing passes through any server of
+mine. If the browser blocks the cross-site request you will see an error, and
+pasting a PGN by hand still works.
+
 ## Credits
 
 - Stockfish 10 compiled to WebAssembly: https://github.com/niklasf/stockfish.js (GPL-3.0)
 - chess.js for move legality and PGN parsing: https://github.com/jhlywa/chess.js (BSD-2-Clause)
+- Cburnett piece artwork by Wikipedia users Cburnett and Rfc1394,
+  via cm-chessboard (CC BY-SA 3.0)
+- Staunty piece artwork from Lichess, via cm-chessboard
+  (CC BY-NC-SA 4.0 - non-commercial use only)
+- Game data from the Chess.com Published Data API
 
 Stockfish is licensed under the GPL v3. Because this page ships the
-compiled engine, keep the Copying.txt / licence text with it if you
-redistribute, and keep the links above.
+compiled engine, keep the licence file with it if you redistribute, and keep
+the links above.
+
+The Staunty pieces are licensed for non-commercial use only. Personal use and
+a personal GitHub Pages site are fine. If you ever put this behind a paywall
+or use it commercially, delete the Staunty entry from PIECE_STYLES in
+index.html and the staunty paths from pieces.js.

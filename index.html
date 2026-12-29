@@ -48,6 +48,15 @@ label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
 input[type=range]{width:100%;margin:4px 0 10px}
 .err{color:#b3261e;font-size:13px}
 footer{font-size:12px;color:var(--muted);text-align:center;margin:20px 0 8px}
+input[type=text]{width:100%;font:inherit;font-size:14px;padding:10px;border:1px solid var(--line);
+  border-radius:var(--radius);background:var(--bg);color:var(--text);min-height:42px}
+input[type=color]{width:100%;height:34px;padding:2px;border:1px solid var(--line);
+  border-radius:6px;background:var(--bg);cursor:pointer}
+details summary{font-size:15px;font-weight:500;cursor:pointer;list-style:revert}
+details[open] summary{margin-bottom:4px}
+#clist button{display:block;width:100%;text-align:left;margin-bottom:6px;font-size:13px;min-height:38px;padding:8px 10px}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.cgrid label{font-size:12px}
 </style>
 </head>
 <body>
@@ -75,6 +84,39 @@ footer{font-size:12px;color:var(--muted);text-align:center;margin:20px 0 8px}
 <div id="bar"><div></div></div>
 <div id="status"></div>
 </div>
+
+<div class="card">
+<label for="cuser">Load recent games from Chess.com</label>
+<div style="display:flex;gap:8px">
+<input type="text" id="cuser" placeholder="your Chess.com username">
+<button type="button" id="cload" style="flex:0 0 auto">Load</button>
+</div>
+<div id="cstatus" style="font-size:13px;color:var(--muted);margin-top:8px"></div>
+<div id="clist" style="margin-top:10px"></div>
+</div>
+
+<details class="card" id="look">
+<summary>Appearance</summary>
+<div style="margin-top:12px">
+<label for="pstyle">Piece style</label>
+<select id="pstyle" style="width:100%"></select>
+<label for="theme" style="margin-top:12px">Board theme</label>
+<select id="theme" style="width:100%"></select>
+<label style="margin-top:14px;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text)">
+<input type="checkbox" id="useCustom" style="width:auto;min-height:0"> Use my own colours</label>
+<div class="cgrid" id="cgrid">
+<label>Light squares<input type="color" id="cLight"></label>
+<label>Dark squares<input type="color" id="cDark"></label>
+<label>Page background<input type="color" id="cBg"></label>
+<label>Board border<input type="color" id="cBorder"></label>
+<label>White pieces<input type="color" id="cWp"></label>
+<label>Black pieces<input type="color" id="cBp"></label>
+</div>
+<button type="button" id="resetLook" style="margin-top:14px;width:100%">Reset appearance</button>
+</div>
+</details>
+
+<svg id="sprites" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"></svg>
 
 <div id="out">
 <div class="card">
@@ -108,6 +150,7 @@ footer{font-size:12px;color:var(--muted);text-align:center;margin:20px 0 8px}
 
 <script type="module">
 import { Chess } from './chess.js';
+import { SPRITES } from './pieces.js';
 
 const VAL={p:100,n:300,b:320,r:500,q:900,k:0};
 const PN={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
@@ -381,27 +424,110 @@ async function analyse(){
   show();
 }
 
+/* ---------- appearance ---------- */
+const GLO={k:'\u2654',q:'\u2655',r:'\u2656',b:'\u2657',n:'\u2658',p:'\u2659'};
+const LET={k:'K',q:'Q',r:'R',b:'B',n:'N',p:'P'};
+const PIECE_STYLES=[
+ {id:'cburnett',name:'Cburnett (classic artwork)',kind:'sprite',pref:'cb'},
+ {id:'staunty',name:'Staunty (artwork)',kind:'sprite',pref:'st'},
+ {id:'solid',name:'Solid',kind:'glyph',mode:'solid',font:'system-ui,"Segoe UI Symbol",sans-serif'},
+ {id:'serif',name:'Serif',kind:'glyph',mode:'solid',font:'Georgia,"DejaVu Serif","Times New Roman",serif'},
+ {id:'outline',name:'Outline',kind:'glyph',mode:'outline',font:'system-ui,"Segoe UI Symbol",sans-serif'},
+ {id:'flat',name:'Flat',kind:'glyph',mode:'flat',font:'system-ui,"Segoe UI Symbol",sans-serif'},
+ {id:'contrast',name:'High contrast',kind:'glyph',mode:'contrast',font:'system-ui,"Segoe UI Symbol",sans-serif'},
+ {id:'letters',name:'Letters',kind:'draw',draw:'letters'},
+ {id:'minimal',name:'Minimal shapes',kind:'draw',draw:'minimal'},
+ {id:'blocks',name:'Blocks',kind:'draw',draw:'blocks'}];
+const THEMES=[
+ {id:'walnut',name:'Walnut',light:'#E8DCC8',dark:'#B08968',border:'#7A5C43',bg:''},
+ {id:'forest',name:'Forest',light:'#EDEED1',dark:'#779952',border:'#4C6435',bg:''},
+ {id:'ocean',name:'Ocean',light:'#DEE3E6',dark:'#788A94',border:'#4E5E67',bg:''},
+ {id:'slate',name:'Slate',light:'#E9E9E9',dark:'#9A9A9A',border:'#6B6B6B',bg:''},
+ {id:'newsprint',name:'Newsprint',light:'#FFFFFF',dark:'#C9C9C9',border:'#8C8C8C',bg:''},
+ {id:'sand',name:'Sand',light:'#F0E2C8',dark:'#C7A97B',border:'#8E7549',bg:''},
+ {id:'ice',name:'Ice',light:'#E4ECF5',dark:'#9DB2C8',border:'#67809A',bg:''},
+ {id:'orchid',name:'Orchid',light:'#EDE4F2',dark:'#A287B5',border:'#6F5880',bg:''},
+ {id:'coral',name:'Coral',light:'#F7E6DE',dark:'#CC8D73',border:'#8F5A43',bg:''},
+ {id:'midnight',name:'Midnight',light:'#63748A',dark:'#35475C',border:'#1E2937',bg:'#13171C'}];
+const POLY={
+ p:'0.50,0.17 0.62,0.29 0.57,0.43 0.68,0.63 0.72,0.82 0.28,0.82 0.32,0.63 0.43,0.43 0.38,0.29',
+ r:'0.26,0.82 0.27,0.32 0.34,0.32 0.34,0.40 0.44,0.40 0.44,0.32 0.56,0.32 0.56,0.40 0.66,0.40 0.66,0.32 0.73,0.32 0.74,0.82',
+ n:'0.30,0.82 0.33,0.52 0.25,0.44 0.33,0.24 0.47,0.18 0.58,0.26 0.72,0.46 0.70,0.82',
+ b:'0.50,0.15 0.63,0.34 0.60,0.50 0.69,0.82 0.31,0.82 0.40,0.50 0.37,0.34',
+ q:'0.26,0.82 0.30,0.45 0.21,0.24 0.36,0.39 0.50,0.19 0.64,0.39 0.79,0.24 0.70,0.45 0.74,0.82',
+ k:'0.27,0.82 0.31,0.44 0.22,0.36 0.38,0.31 0.44,0.31 0.44,0.21 0.38,0.21 0.38,0.14 0.44,0.14 0.44,0.07 0.56,0.07 0.56,0.14 0.62,0.14 0.62,0.21 0.56,0.21 0.56,0.31 0.62,0.31 0.78,0.36 0.69,0.44 0.73,0.82'};
+let TH={}, pieceStyle=0, themeIdx=0, custom=false;
+let CC={light:'#E8DCC8',dark:'#B08968',bg:'#FAF9F7',border:'#7A5C43',wp:'#FFFFFF',bp:'#1A1A1A'};
+function applyTheme(){
+  const t=THEMES[themeIdx];
+  TH = custom
+    ? {light:CC.light,dark:CC.dark,border:CC.border,bg:CC.bg,wf:CC.wp,bf:CC.bp}
+    : {light:t.light,dark:t.dark,border:t.border,bg:t.bg,wf:'#FFFFFF',bf:'#1A1A1A'};
+  TH.ws = lum(TH.wf)>0.55 ? '#333333' : '#FFFFFF';
+  TH.bs = lum(TH.bf)>0.55 ? '#333333' : '#F2F2F2';
+  document.body.style.background = TH.bg || '';
+}
+function lum(h){
+  if(!h||h[0]!=='#'||h.length<7) return 1;
+  const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);
+  return (0.299*r+0.587*g+0.114*b)/255;
+}
+function pieceSVG(p,cx,cy,S){
+  const isW = p===p.toUpperCase(), t=p.toLowerCase(), st=PIECE_STYLES[pieceStyle];
+  const fill=isW?TH.wf:TH.bf, stroke=isW?TH.ws:TH.bs;
+  if(st.kind==='sprite'){
+    const sc=(S*0.94)/40, off=(S*0.94)/2;
+    return '<use href="#'+st.pref+'-'+(isW?'w':'b')+t+'" transform="translate('+(cx-off)+','+(cy-off)+') scale('+sc.toFixed(4)+')"/>';
+  }
+  if(st.kind==='glyph'){
+    const fs=(S*0.86).toFixed(1);
+    let ch=GL[t], f=fill, sw=1, sk=stroke;
+    if(st.mode==='outline'&&isW){ ch=GLO[t]; }
+    if(st.mode==='flat'){ sw=0; }
+    if(st.mode==='contrast'){ f=isW?'#FFFFFF':'#000000'; sk=isW?'#000000':'#FFFFFF'; sw=1.8; }
+    return '<text x="'+cx+'" y="'+cy+'" font-size="'+fs+'" font-family=\''+st.font+'\' text-anchor="middle" dominant-baseline="central" fill="'+f+'"'+(sw?' stroke="'+sk+'" stroke-width="'+sw+'"':'')+'>'+ch+'</text>';
+  }
+  if(st.draw==='letters'){
+    return '<circle cx="'+cx+'" cy="'+cy+'" r="'+(S*0.36).toFixed(1)+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.3"/>'
+      +'<text x="'+cx+'" y="'+cy+'" font-size="'+(S*0.42).toFixed(1)+'" font-family="system-ui,sans-serif" font-weight="600" text-anchor="middle" dominant-baseline="central" fill="'+stroke+'">'+LET[t]+'</text>';
+  }
+  if(st.draw==='minimal'){
+    const a=(k)=>' fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.3"';
+    const R=S*0.3;
+    if(t==='p') return '<circle cx="'+cx+'" cy="'+cy+'" r="'+(S*0.19).toFixed(1)+'"'+a()+'/>';
+    if(t==='n') return '<polygon points="'+cx+','+(cy-R)+' '+(cx+R)+','+(cy+R*0.8)+' '+(cx-R)+','+(cy+R*0.8)+'"'+a()+'/>';
+    if(t==='b') return '<polygon points="'+cx+','+(cy-R)+' '+(cx+R*0.8)+','+cy+' '+cx+','+(cy+R)+' '+(cx-R*0.8)+','+cy+'"'+a()+'/>';
+    if(t==='r') return '<rect x="'+(cx-R*0.85)+'" y="'+(cy-R*0.85)+'" width="'+(R*1.7)+'" height="'+(R*1.7)+'" rx="2"'+a()+'/>';
+    if(t==='q') return '<circle cx="'+cx+'" cy="'+cy+'" r="'+R.toFixed(1)+'"'+a()+'/><circle cx="'+cx+'" cy="'+cy+'" r="'+(R*0.42).toFixed(1)+'" fill="'+stroke+'"/>';
+    return '<rect x="'+(cx-R*0.85)+'" y="'+(cy-R*0.85)+'" width="'+(R*1.7)+'" height="'+(R*1.7)+'" rx="2"'+a()+'/>'
+      +'<path d="M '+(cx-R*0.45)+' '+cy+' H '+(cx+R*0.45)+' M '+cx+' '+(cy-R*0.45)+' V '+(cy+R*0.45)+'" stroke="'+stroke+'" stroke-width="2.2" fill="none"/>';
+  }
+  const pts=POLY[t].split(' ').map(q=>{
+    const [u,v]=q.split(',').map(Number);
+    return (cx+(u-0.5)*S*0.92).toFixed(1)+','+(cy+(v-0.5)*S*0.92).toFixed(1);
+  }).join(' ');
+  return '<polygon points="'+pts+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.3" stroke-linejoin="round"/>';
+}
+
 /* ---------- display ---------- */
 let idx=0, flip=false;
 function drawBoard(fen,groups,label){
   const place=fen.split(' ')[0].split('/').map(r=>{
     const o=[]; for(const ch of r){ if(ch>='1'&&ch<='8'){for(let k=0;k<+ch;k++)o.push(null);} else o.push(ch);} return o;});
   const S=42,X0=26,Y0=22,o=['<svg width="100%" viewBox="0 0 380 392" role="img" aria-label="'+label+'">'];
-  o.push('<rect x="26" y="22" width="336" height="336" fill="#E8DCC8"/>');
+  o.push('<rect x="26" y="22" width="336" height="336" fill="'+TH.light+'"/>');
   for(let r=0;r<8;r++)for(let c=0;c<8;c++){
     const ri=flip?7-r:r, fi=flip?7-c:c, x=X0+c*S, y=Y0+r*S;
-    if((ri+fi)%2===1) o.push('<rect x="'+x+'" y="'+y+'" width="42" height="42" fill="#B08968"/>');
+    if((ri+fi)%2===1) o.push('<rect x="'+x+'" y="'+y+'" width="42" height="42" fill="'+TH.dark+'"/>');
     const nm=String.fromCharCode(97+fi)+(8-ri);
     for(const g of groups) if(g.sq.indexOf(nm)>=0)
       o.push('<rect x="'+x+'" y="'+y+'" width="42" height="42" fill="'+g.col+'" opacity="0.5"/>');
   }
   for(let r=0;r<8;r++)for(let c=0;c<8;c++){
     const ri=flip?7-r:r, fi=flip?7-c:c, p=place[ri][fi];
-    if(!p) continue;
-    const isW=p===p.toUpperCase();
-    o.push('<text x="'+(X0+21+c*S)+'" y="'+(Y0+21+r*S)+'" font-size="36" text-anchor="middle" dominant-baseline="central" fill="'+(isW?'#ffffff':'#1a1a1a')+'" stroke="'+(isW?'#333333':'#f2f2f2')+'" stroke-width="'+(isW?1:0.8)+'">'+GL[p.toLowerCase()]+'</text>');
+    if(p) o.push(pieceSVG(p, X0+21+c*S, Y0+21+r*S, S));
   }
-  o.push('<rect x="26" y="22" width="336" height="336" fill="none" stroke="#7a5c43" stroke-width="1"/>');
+  o.push('<rect x="26" y="22" width="336" height="336" fill="none" stroke="'+TH.border+'" stroke-width="1"/>');
   o.push('<g font-size="12" fill="'+(isDark?'#9d9d97':'#6b6b66')+'" text-anchor="middle">');
   for(let c=0;c<8;c++){const fi=flip?7-c:c; o.push('<text x="'+(X0+21+c*S)+'" y="374">'+String.fromCharCode(97+fi)+'</text>');}
   for(let r=0;r<8;r++){const ri=flip?7-r:r; o.push('<text x="13" y="'+(Y0+21+r*S)+'" dominant-baseline="central">'+(8-ri)+'</text>');}
@@ -463,6 +589,110 @@ $('bP').addEventListener('click',()=>go(idx-1));
 $('bN').addEventListener('click',()=>go(idx+1));
 $('sl').addEventListener('input',e=>go(+e.target.value));
 goBtn.addEventListener('click',analyse);
+
+/* ---------- appearance wiring ---------- */
+$('sprites').innerHTML = SPRITES;
+PIECE_STYLES.forEach((st,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=st.name; $('pstyle').appendChild(o); });
+THEMES.forEach((t,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=t.name; $('theme').appendChild(o); });
+const PREFS='chessreview.prefs';
+function savePrefs(){
+  try{ localStorage.setItem(PREFS, JSON.stringify({pieceStyle,themeIdx,custom,CC,user:$('cuser').value.trim()})); }catch(e){}
+}
+function loadPrefs(){
+  let d=null;
+  try{ d=JSON.parse(localStorage.getItem(PREFS)||'null'); }catch(e){}
+  if(d){
+    if(Number.isInteger(d.pieceStyle)&&PIECE_STYLES[d.pieceStyle]) pieceStyle=d.pieceStyle;
+    if(Number.isInteger(d.themeIdx)&&THEMES[d.themeIdx]) themeIdx=d.themeIdx;
+    custom=!!d.custom;
+    if(d.CC) CC=Object.assign(CC,d.CC);
+    if(d.user) $('cuser').value=d.user;
+  }
+  $('pstyle').value=pieceStyle; $('theme').value=themeIdx; $('useCustom').checked=custom;
+  $('cLight').value=CC.light; $('cDark').value=CC.dark; $('cBg').value=CC.bg;
+  $('cBorder').value=CC.border; $('cWp').value=CC.wp; $('cBp').value=CC.bp;
+  $('cgrid').style.opacity = custom?'1':'0.45';
+}
+function refresh(){
+  applyTheme(); savePrefs();
+  $('cgrid').style.opacity = custom?'1':'0.45';
+  if(DATA) render();
+}
+$('pstyle').addEventListener('change',e=>{ pieceStyle=+e.target.value; refresh(); });
+$('theme').addEventListener('change',e=>{ themeIdx=+e.target.value; if(!custom){const t=THEMES[themeIdx];CC.light=t.light;CC.dark=t.dark;CC.border=t.border;$('cLight').value=t.light;$('cDark').value=t.dark;$('cBorder').value=t.border;} refresh(); });
+$('useCustom').addEventListener('change',e=>{ custom=e.target.checked; refresh(); });
+[['cLight','light'],['cDark','dark'],['cBg','bg'],['cBorder','border'],['cWp','wp'],['cBp','bp']].forEach(([id,k])=>{
+  $(id).addEventListener('input',e=>{ CC[k]=e.target.value; if(!custom){custom=true;$('useCustom').checked=true;} refresh(); });
+});
+$('resetLook').addEventListener('click',()=>{
+  pieceStyle=0; themeIdx=0; custom=false;
+  CC={light:'#E8DCC8',dark:'#B08968',bg:'#FAF9F7',border:'#7A5C43',wp:'#FFFFFF',bp:'#1A1A1A'};
+  try{ localStorage.removeItem(PREFS); }catch(e){}
+  loadPrefs(); applyTheme(); if(DATA) render();
+});
+loadPrefs(); applyTheme();
+
+/* ---------- Chess.com import ---------- */
+const API='https://api.chess.com/pub/player/';
+function esc(t){ const d=document.createElement('div'); d.textContent=t==null?'':String(t); return d.innerHTML; }
+async function jget(url){
+  const r=await fetch(url,{headers:{'Accept':'application/json'}});
+  if(r.status===404) throw new Error('404');
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+async function loadGames(){
+  const u=$('cuser').value.trim().replace(/^@/,'');
+  const st=$('cstatus'), list=$('clist');
+  list.innerHTML='';
+  if(!u){ st.innerHTML='<span class="err">Enter a username first.</span>'; return; }
+  $('cload').disabled=true; st.textContent='Looking up '+u+'\u2026';
+  savePrefs();
+  try{
+    const a=await jget(API+encodeURIComponent(u)+'/games/archives');
+    const arch=(a&&a.archives)||[];
+    if(!arch.length){ st.textContent='No published games found for that account.'; $('cload').disabled=false; return; }
+    let games=[];
+    for(let i=arch.length-1;i>=0 && i>=arch.length-3 && games.length<30;i--){
+      st.textContent='Fetching games\u2026 ('+(arch.length-i)+')';
+      const m=await jget(arch[i]);
+      games=games.concat((m&&m.games)||[]);
+    }
+    if(!games.length){ st.textContent='No games in the most recent months.'; $('cload').disabled=false; return; }
+    games.sort((x,y)=>(y.end_time||0)-(x.end_time||0));
+    games=games.slice(0,25);
+    st.textContent=games.length+' recent games \u2014 pick one to analyze.';
+    const lower=u.toLowerCase();
+    games.forEach(g=>{
+      const w=(g.white&&g.white.username)||'White', b=(g.black&&g.black.username)||'Black';
+      const iAmWhite=w.toLowerCase()===lower;
+      const opp=iAmWhite?b:w;
+      const mine=iAmWhite?g.white:g.black;
+      const res=mine&&mine.result==='win'?'Won':(mine&&(mine.result==='agreed'||mine.result==='repetition'||mine.result==='stalemate'||mine.result==='insufficient'||mine.result==='50move'||mine.result==='timevsinsufficient')?'Draw':'Lost');
+      const d=g.end_time?new Date(g.end_time*1000).toLocaleDateString():'';
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.innerHTML=esc(res)+' as '+(iAmWhite?'White':'Black')+' vs '+esc(opp)+' <span style="color:var(--muted)">\u00b7 '+esc(d)+'</span>';
+      btn.addEventListener('click',()=>{
+        if(!g.pgn){ st.innerHTML='<span class="err">That game has no PGN attached.</span>'; return; }
+        pgnEl.value=g.pgn; flip=!iAmWhite;
+        st.textContent='Loaded. Analyzing\u2026';
+        analyse();
+        $('out').scrollIntoView({behavior:'smooth',block:'start'});
+      });
+      list.appendChild(btn);
+    });
+  }catch(e){
+    if(e.message==='404') st.innerHTML='<span class="err">No Chess.com account called \u201c'+esc(u)+'\u201d.</span>';
+    else st.innerHTML='<span class="err">Could not reach the Chess.com API ('+esc(e.message)+'). '
+      +'This is usually the browser blocking the cross-site request, or Chess.com rate-limiting. '
+      +'You can still paste a PGN above.</span>';
+  }
+  $('cload').disabled=false;
+}
+$('cload').addEventListener('click',loadGames);
+$('cuser').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); loadGames(); }});
+
 document.addEventListener('keydown',e=>{
   if(!DATA) return;
   if(e.key==='ArrowLeft'){go(idx-1);} else if(e.key==='ArrowRight'){go(idx+1);}
